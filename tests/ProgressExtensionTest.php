@@ -2,6 +2,7 @@
 
 namespace HudhaifaS\DataProgress\Tests;
 
+use HudhaifaS\DataProgress\Tests\ProgressExtensionTest\Listed;
 use HudhaifaS\DataProgress\Tests\ProgressExtensionTest\Plain;
 use HudhaifaS\DataProgress\Tests\ProgressExtensionTest\Record;
 use SilverStripe\Dev\SapphireTest;
@@ -9,7 +10,7 @@ use SilverStripe\Dev\SapphireTest;
 class ProgressExtensionTest extends SapphireTest {
 
     protected $usesDatabase = true;
-    protected static $extra_dataobjects = [Record::class, Plain::class];
+    protected static $extra_dataobjects = [Record::class, Plain::class, Listed::class];
 
     private function record(array $data = []) {
         $r = Record::create($data);
@@ -80,6 +81,15 @@ class ProgressExtensionTest extends SapphireTest {
         $r->Place = 'Irbid';
         $r->write();
         $this->assertSame(2, $r->getProgress()['Done']);
+    }
+
+    public function testFieldsListedByNameAloneGetTheirDefaultFormField() {
+        $r = Listed::create(['Name' => 'Salem']);
+        $r->write();
+        $this->assertSame(['Place'], $r->getProgress()['Incomplete']);
+        $items = $r->getImportantItems();
+        $this->assertSame(['Place'], array_map(fn($f) => $f->getName(), $items));
+        $this->assertInstanceOf(\SilverStripe\Forms\TextField::class, $items[0]);
     }
 
 }

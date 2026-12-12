@@ -22,7 +22,7 @@ private static $progress_fields = [
 
 - `$ProgressBar` renders the bar; `$IsNotCompleted` is true while a field is left to ask.
 - `getProgress()` gives `Done`, `Total`, `Percentage`, `Percent` (rounded), `Incomplete` and `IsCompleted`.
-- `getImportantItems()` gives a form field for each empty field.
+- `getImportantItems()` gives a form field for each empty field: the class given, or the field's default form field when it is listed by name alone.
 
 ### Requirements
 - SilverStripe Framework 6.x

@@ -1,6 +1,7 @@
 <?php
 
 use SilverStripe\Core\Extension;
+use SilverStripe\Forms\FormField;
 use SilverStripe\View\Requirements;
 
 /**
@@ -86,7 +87,10 @@ class ProgressExtension
 
         foreach ($fields as $fieldName => $specOrName) {
             if ($this->IsNotCompletedField($fieldName, $specOrName)) {
-                $fieldObject = new $specOrName($fieldName);
+                // a field listed without a form field class is scaffolded from its db type
+                $fieldObject = is_a($specOrName, FormField::class, true)
+                        ? new $specOrName($fieldName)
+                        : $this->owner->dbObject($fieldName)?->scaffoldFormField();
 
                 // Allow fields to opt-out of scaffolding
                 if (!$fieldObject) {
