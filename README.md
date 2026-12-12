@@ -6,12 +6,27 @@ Show the progress of the data completion.
 
 ### Features
 - Provide a progress status of the dataobject fields filled.
+- A form field for each empty field, for a card that asks the user to fill them.
+- An accessible progress bar.
 
 ## Usage
 
+List the fields to track, each with the form field that fills it:
+
+```php
+private static $progress_fields = [
+    'Name' => TextField::class,
+    'BirthDate' => DateField::class,
+];
+```
+
+- `$ProgressBar` renders the bar; `$IsNotCompleted` is true while a field is left to ask.
+- `getProgress()` gives `Done`, `Total`, `Percentage`, `Percent` (rounded), `Incomplete` and `IsCompleted`.
+- `getImportantItems()` gives a form field for each empty field.
+
 ### Requirements
-- SilverStripe Framework 5.x
-- SilverStripe CMS 5.x
+- SilverStripe Framework 6.x
+- SilverStripe CMS 6.x
 
 ### Installation
 - Install the module through composer:

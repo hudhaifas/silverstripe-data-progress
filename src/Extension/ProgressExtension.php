@@ -1,6 +1,7 @@
 <?php
 
 use SilverStripe\Core\Extension;
+use SilverStripe\View\Requirements;
 
 /**
  *
@@ -41,6 +42,7 @@ class ProgressExtension
             "Done" => $done,
             "Total" => $total,
             "Percentage" => ($done / $total) * 100,
+            "Percent" => (int) round(($done / $total) * 100),
             "Incomplete" => $incomplete,
             "IsCompleted" => ($done == $total),
         ];
@@ -60,6 +62,14 @@ class ProgressExtension
         $data = $this->getProgress();
 
         if ($data) {
+            // grows from empty once, and stays still for anyone who asks for less motion
+            Requirements::customCSS(
+                    '@keyframes data-progress-grow { from { width: 0; } }'
+                    . ' .data-progress-bar { animation: data-progress-grow .8s ease-out; }'
+                    . ' @media (prefers-reduced-motion: reduce) { .data-progress-bar { animation: none; } }',
+                    'data-progress'
+            );
+
             return $this->owner
                             ->customise($data)
                             ->renderWith('Includes/Progress');
@@ -91,6 +101,14 @@ class ProgressExtension
         }
 
         return $items;
+    }
+
+    public function onAfterWrite() {
+        self::clear($this->owner);
+    }
+
+    public function onAfterDelete() {
+        self::clear($this->owner);
     }
 
     private function getImportantFields() {
@@ -129,6 +147,12 @@ class ProgressExtension
     }
 
     //////// Cache //////// 
+    /** forgets what was worked out for $object, after it changes */
+    public static function clear($object) {
+        $key = "{$object->ClassName}-{$object->ID}";
+        unset(self::$cache_fields[$key], self::$cache_progress[$key]);
+    }
+
     public static function cache_progress_check($className, $objectID, $result = null) {
         // This is the name used on the permission cache
         // converts something like 'CanEditType' to 'canedittype'.
