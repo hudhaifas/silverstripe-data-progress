@@ -3,14 +3,19 @@
 namespace HudhaifaS\DataProgress\Tests;
 
 use HudhaifaS\DataProgress\Tests\ProgressExtensionTest\Listed;
+use HudhaifaS\DataProgress\Tests\ProgressExtensionTest\Many;
 use HudhaifaS\DataProgress\Tests\ProgressExtensionTest\Plain;
 use HudhaifaS\DataProgress\Tests\ProgressExtensionTest\Record;
+use LogicException;
+use ProgressExtension;
 use SilverStripe\Dev\SapphireTest;
+use SilverStripe\Forms\SearchableDropdownField;
+use SilverStripe\Forms\TextField;
 
 class ProgressExtensionTest extends SapphireTest {
 
     protected $usesDatabase = true;
-    protected static $extra_dataobjects = [Record::class, Plain::class, Listed::class];
+    protected static $extra_dataobjects = [Record::class, Plain::class, Listed::class, Many::class];
 
     private function record(array $data = []) {
         $r = Record::create($data);
@@ -83,13 +88,47 @@ class ProgressExtensionTest extends SapphireTest {
         $this->assertSame(2, $r->getProgress()['Done']);
     }
 
+    public function testADeleteForgetsTheCachedProgress() {
+        $r = $this->record(['Name' => 'Salem']);
+        $id = $r->ID;
+        $this->assertSame(1, $r->getProgress()['Done']);
+        $r->delete();
+        // asking with no result reads the cache: nothing is left for the deleted record
+        $this->assertNull(ProgressExtension::cache_progress_check(Record::class, $id));
+    }
+
     public function testFieldsListedByNameAloneGetTheirDefaultFormField() {
         $r = Listed::create(['Name' => 'Salem']);
         $r->write();
-        $this->assertSame(['Place'], $r->getProgress()['Incomplete']);
+        $this->assertSame(['Place', 'Mentor'], $r->getProgress()['Incomplete']);
         $items = $r->getImportantItems();
-        $this->assertSame(['Place'], array_map(fn($f) => $f->getName(), $items));
-        $this->assertInstanceOf(\SilverStripe\Forms\TextField::class, $items[0]);
+        $this->assertSame(['Place', 'MentorID'], array_map(fn($f) => $f->getName(), $items));
+        $this->assertInstanceOf(TextField::class, $items[0]);
+    }
+
+    public function testAHasOneListedByNameAloneIsChosenByItsID() {
+        $m = $this->record(['Name' => 'Huda']);
+        $r = Listed::create(['Name' => 'Salem', 'Place' => 'Irbid']);
+        $r->write();
+        $items = $r->getImportantItems();
+        $this->assertCount(1, $items);
+        $this->assertInstanceOf(SearchableDropdownField::class, $items[0]);
+        $this->assertSame('MentorID', $items[0]->getName());
+        $this->assertSame($r->fieldLabel('Mentor'), $items[0]->Title());
+
+        $r->MentorID = $m->ID;
+        $r->write();
+        $this->assertTrue($r->getProgress()['IsCompleted']);
+        $this->assertSame([], $r->getImportantItems());
+    }
+
+    public function testAManyRelationListedByNameAloneIsRefused() {
+        $r = Many::create(['Name' => 'Salem']);
+        $r->write();
+        $this->assertSame(['Friends'], $r->getProgress()['Incomplete']);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("'Friends'");
+        $r->getImportantItems();
     }
 
 }

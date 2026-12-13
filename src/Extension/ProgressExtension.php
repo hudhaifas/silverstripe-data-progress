@@ -2,6 +2,7 @@
 
 use SilverStripe\Core\Extension;
 use SilverStripe\Forms\FormField;
+use SilverStripe\ORM\DataObject;
 use SilverStripe\View\Requirements;
 
 /**
@@ -87,10 +88,13 @@ class ProgressExtension
 
         foreach ($fields as $fieldName => $specOrName) {
             if ($this->IsNotCompletedField($fieldName, $specOrName)) {
-                // a field listed without a form field class is scaffolded from its db type
-                $fieldObject = is_a($specOrName, FormField::class, true)
-                        ? new $specOrName($fieldName)
-                        : $this->owner->dbObject($fieldName)?->scaffoldFormField();
+                if (is_a($specOrName, FormField::class, true)) {
+                    $fieldObject = new $specOrName($fieldName);
+                    $fieldObject->setValue($this->owner->$fieldName);
+                } else {
+                    // a field listed without a form field class gets its default form field
+                    $fieldObject = $this->scaffoldImportantField($fieldName);
+                }
 
                 // Allow fields to opt-out of scaffolding
                 if (!$fieldObject) {
@@ -98,13 +102,38 @@ class ProgressExtension
                 }
 
                 $fieldObject->setTitle($this->owner->fieldLabel($fieldName));
-                $fieldObject->setValue($this->owner->$fieldName);
 
                 $items[] = $fieldObject;
             }
         }
 
         return $items;
+    }
+
+    /**
+     * The default form field for a tracked field listed by name alone: its db field's, or for a has_one
+     * relation the related class's, submitting {$fieldName}ID. A has_many or many_many relation, or a
+     * has_one to any class, has no single field to fill, so it has to be listed with a form field class.
+     */
+    private function scaffoldImportantField($fieldName) {
+        $dbObject = $this->owner->dbObject($fieldName);
+        if ($dbObject) {
+            $fieldObject = $dbObject->scaffoldFormField();
+            $fieldObject?->setValue($this->owner->$fieldName);
+            return $fieldObject;
+        }
+
+        $class = get_class($this->owner);
+        $schema = DataObject::getSchema();
+        $hasOne = $schema->hasOneComponent($class, $fieldName);
+        if ($hasOne && $hasOne !== DataObject::class) {
+            return singleton($hasOne)->scaffoldFormFieldForHasOne("{$fieldName}ID", null, $fieldName, $this->owner);
+        }
+
+        throw new LogicException(
+                "progress_fields on {$class} lists '{$fieldName}' by name alone, but it is not a db field"
+                . " or a has_one to one class. List it with a form field class, e.g. '{$fieldName}' => SomeField::class."
+        );
     }
 
     public function onAfterWrite() {
