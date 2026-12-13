@@ -1,6 +1,9 @@
 <?php
 
 use SilverStripe\Core\Extension;
+use SilverStripe\Forms\FormField;
+use SilverStripe\ORM\DataObject;
+use SilverStripe\View\Requirements;
 
 /**
  *
@@ -41,6 +44,7 @@ class ProgressExtension
             "Done" => $done,
             "Total" => $total,
             "Percentage" => ($done / $total) * 100,
+            "Percent" => (int) round(($done / $total) * 100),
             "Incomplete" => $incomplete,
             "IsCompleted" => ($done == $total),
         ];
@@ -60,6 +64,14 @@ class ProgressExtension
         $data = $this->getProgress();
 
         if ($data) {
+            // grows from empty once, and stays still for anyone who asks for less motion
+            Requirements::customCSS(
+                    '@keyframes data-progress-grow { from { width: 0; } }'
+                    . ' .data-progress-bar { animation: data-progress-grow .8s ease-out; }'
+                    . ' @media (prefers-reduced-motion: reduce) { .data-progress-bar { animation: none; } }',
+                    'data-progress'
+            );
+
             return $this->owner
                             ->customise($data)
                             ->renderWith('Includes/Progress');
@@ -76,7 +88,13 @@ class ProgressExtension
 
         foreach ($fields as $fieldName => $specOrName) {
             if ($this->IsNotCompletedField($fieldName, $specOrName)) {
-                $fieldObject = new $specOrName($fieldName);
+                if (is_a($specOrName, FormField::class, true)) {
+                    $fieldObject = new $specOrName($fieldName);
+                    $fieldObject->setValue($this->owner->$fieldName);
+                } else {
+                    // a field listed without a form field class gets its default form field
+                    $fieldObject = $this->scaffoldImportantField($fieldName);
+                }
 
                 // Allow fields to opt-out of scaffolding
                 if (!$fieldObject) {
@@ -84,13 +102,46 @@ class ProgressExtension
                 }
 
                 $fieldObject->setTitle($this->owner->fieldLabel($fieldName));
-                $fieldObject->setValue($this->owner->$fieldName);
 
                 $items[] = $fieldObject;
             }
         }
 
         return $items;
+    }
+
+    /**
+     * The default form field for a tracked field listed by name alone: its db field's, or for a has_one
+     * relation the related class's, submitting {$fieldName}ID. A has_many or many_many relation, or a
+     * has_one to any class, has no single field to fill, so it has to be listed with a form field class.
+     */
+    private function scaffoldImportantField($fieldName) {
+        $dbObject = $this->owner->dbObject($fieldName);
+        if ($dbObject) {
+            $fieldObject = $dbObject->scaffoldFormField();
+            $fieldObject?->setValue($this->owner->$fieldName);
+            return $fieldObject;
+        }
+
+        $class = get_class($this->owner);
+        $schema = DataObject::getSchema();
+        $hasOne = $schema->hasOneComponent($class, $fieldName);
+        if ($hasOne && $hasOne !== DataObject::class) {
+            return singleton($hasOne)->scaffoldFormFieldForHasOne("{$fieldName}ID", null, $fieldName, $this->owner);
+        }
+
+        throw new LogicException(
+                "progress_fields on {$class} lists '{$fieldName}' by name alone, but it is not a db field"
+                . " or a has_one to one class. List it with a form field class, e.g. '{$fieldName}' => SomeField::class."
+        );
+    }
+
+    public function onAfterWrite() {
+        self::clear($this->owner);
+    }
+
+    public function onAfterDelete() {
+        self::clear($this->owner);
     }
 
     private function getImportantFields() {
@@ -129,6 +180,12 @@ class ProgressExtension
     }
 
     //////// Cache //////// 
+    /** forgets what was worked out for $object, after it changes */
+    public static function clear($object) {
+        $key = "{$object->ClassName}-{$object->ID}";
+        unset(self::$cache_fields[$key], self::$cache_progress[$key]);
+    }
+
     public static function cache_progress_check($className, $objectID, $result = null) {
         // This is the name used on the permission cache
         // converts something like 'CanEditType' to 'canedittype'.

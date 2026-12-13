@@ -19,6 +19,9 @@
         "silverstripe/framework": "^6",
         "silverstripe/cms": "^6"
     },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
     "extra": {
         "installer-name": "data-progress",
         "expose": [

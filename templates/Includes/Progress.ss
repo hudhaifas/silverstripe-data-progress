@@ -1,22 +1,3 @@
-<div class="progress" style="height: 5px">
-    <div id="{$ObjectID}" class="progress-bar bg-info" style="height: 5px" data-progress="{$Percentage}"></div>
+<div class="progress" style="height: 5px" role="progressbar" aria-label="<%t ProgressExtension.LABEL 'Data completion' %>" aria-valuenow="$Percent" aria-valuemin="0" aria-valuemax="100">
+    <div id="{$ObjectID}" class="progress-bar bg-info data-progress-bar" style="height: 5px; width: {$Percent}%" data-progress="{$Percentage}"></div>
 </div>
-
-<script>
-    $(document).ready(function () {
-        var progressBar = $('#{$ObjectID}');
-        var target = progressBar.data('progress');
-        var current = 0;
-
-        var progress = setInterval(function () {
-            current += 1;
-            if (current >= target) {
-                current = target;
-                clearInterval(progress);
-            }
-
-            progressBar.width(current + "%");
-            //            progressBar.text(current + "%");
-        }, 20);
-    });
-</script>
