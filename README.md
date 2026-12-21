@@ -18,6 +18,27 @@ Show the progress of the data completion.
 `$ composer require hudhaifas/silverstripe-data-progress`
 - Run dev/build
 
+### Missing-fields endpoint
+
+Attach `ProgressControllerExtension` to any controller that should expose
+missing fields. Configure the model on the controller, not in the request:
+
+```yaml
+MyProject\Control\RecordController:
+  extensions:
+    - ProgressControllerExtension
+  progress_record_class: 'MyProject\Model\Record'
+  progress_max_ids: 6 # Optional; must be positive
+```
+
+`GET missing?ids=42,18` under that controller's existing URL reads the first
+`progress_max_ids` comma-separated entries (six by default); extra entries
+are ignored. It returns `{"missing":[{"id":42,"field":"BirthDate"}]}`,
+in input ID and configured field order. Only signed-in members can use it;
+missing records and records the member cannot view or edit are omitted.
+The endpoint uses the model's existing `progress_fields` and does not
+save fields.
+
 ### License
 
     MIT License
