@@ -21,7 +21,7 @@ Show the progress of the data completion.
 ### Missing-fields endpoint
 
 Attach `ProgressControllerExtension` to any controller that should expose
-progress questions. Configure the model on the controller, not in the request:
+missing fields. Configure the model on the controller, not in the request:
 
 ```yaml
 MyProject\Control\RecordController:
@@ -33,11 +33,11 @@ MyProject\Control\RecordController:
 
 `GET missing?ids=42,18` under that controller's existing URL reads the first
 `progress_max_ids` comma-separated entries (six by default); extra entries
-are ignored. It returns `{"questions":[{"id":42,"field":"BirthDate"}]}`,
+are ignored. It returns `{"missing":[{"id":42,"field":"BirthDate"}]}`,
 in input ID and configured field order. Only signed-in members can use it;
 missing records and records the member cannot view or edit are omitted.
 The endpoint uses the model's existing `progress_fields` and does not
-read neighbours, save fields, or choose which question to show first.
+save fields.
 
 ### License
 

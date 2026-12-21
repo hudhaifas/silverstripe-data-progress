@@ -8,6 +8,8 @@ use SilverStripe\Security\Security;
 /** Opt-in endpoint for the DataObject type configured by the controller. */
 class ProgressControllerExtension extends Extension
 {
+    private static $progress_max_ids = 6;
+
     private static $allowed_actions = ['missingProgressFields'];
 
     private static $url_handlers = ['GET missing' => 'missingProgressFields'];
@@ -20,7 +22,7 @@ class ProgressControllerExtension extends Extension
             return $controller->httpError(401);
         }
         $config = $controller->config();
-        $limit = $config->get('progress_max_ids') ?? 6;
+        $limit = $config->get('progress_max_ids');
         $raw = $controller->getRequest()->getVar('ids');
         if (!is_string($raw)) {
             return $controller->httpError(400);
@@ -38,17 +40,17 @@ class ProgressControllerExtension extends Extension
         foreach ($class::get()->byIDs($ids) as $record) {
             $records[(int) $record->ID] = $record;
         }
-        $questions = [];
+        $missing = [];
         foreach ($ids as $id) {
             $record = $records[$id] ?? null;
             if (!$record || !$record->canView($member) || !$record->canEdit($member)) {
                 continue;
             }
             foreach ($record->getProgress()['Incomplete'] ?? [] as $field) {
-                $questions[] = ['id' => $id, 'field' => $field];
+                $missing[] = ['id' => $id, 'field' => $field];
             }
         }
-        return HTTPResponse::create(json_encode(['questions' => $questions], JSON_THROW_ON_ERROR))
+        return HTTPResponse::create(json_encode(['missing' => $missing], JSON_THROW_ON_ERROR))
             ->addHeader('Content-Type', 'application/json');
     }
 }
