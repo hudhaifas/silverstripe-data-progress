@@ -3,7 +3,6 @@
 use SilverStripe\Control\HTTPResponse;
 use SilverStripe\Control\Middleware\HTTPCacheControlMiddleware;
 use SilverStripe\Core\Extension;
-use SilverStripe\ORM\DataObject;
 use SilverStripe\Security\Security;
 
 /** Opt-in endpoint for the DataObject type configured by the controller. */
@@ -16,30 +15,25 @@ class ProgressControllerExtension extends Extension
     public function missingProgressFields(): HTTPResponse
     {
         $controller = $this->getOwner();
-        $request = $controller->getRequest();
         HTTPCacheControlMiddleware::singleton()->disableCache(true);
-        if (!$request->isGET()) {
-            return $controller->httpError(405);
-        }
         if (!$member = Security::getCurrentUser()) {
             return $controller->httpError(401);
         }
-        $class = $controller->config()->get('progress_record_class');
-        if (!is_string($class) || !is_subclass_of($class, DataObject::class)) {
-            return $controller->httpError(500);
-        }
-        $raw = $request->getVar('ids');
-        if (!is_string($raw) || strlen($raw) > 125 || substr_count($raw, ',') > 5) {
+        $config = $controller->config();
+        $limit = $config->get('progress_max_ids') ?? 6;
+        $raw = $controller->getRequest()->getVar('ids');
+        if (!is_string($raw)) {
             return $controller->httpError(400);
         }
         $ids = array_map(
             static fn ($id) => filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]),
-            explode(',', $raw)
+            array_slice(explode(',', $raw, $limit + 1), 0, $limit)
         );
         if (in_array(false, $ids, true)) {
             return $controller->httpError(400);
         }
         $ids = array_unique($ids);
+        $class = $config->get('progress_record_class');
         $records = [];
         foreach ($class::get()->byIDs($ids) as $record) {
             $records[(int) $record->ID] = $record;
