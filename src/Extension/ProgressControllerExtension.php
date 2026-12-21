@@ -44,7 +44,7 @@ class ProgressControllerExtension extends Extension
             if (!$record || !$record->canView($member) || !$record->canEdit($member)) {
                 continue;
             }
-            foreach (($record->getProgress() ?: [])['Incomplete'] ?? [] as $field) {
+            foreach ($record->getProgress()['Incomplete'] ?? [] as $field) {
                 $questions[] = ['id' => $id, 'field' => $field];
             }
         }
